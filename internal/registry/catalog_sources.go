@@ -390,6 +390,14 @@ func publishCatalogBytes(data []byte) ([]string, error) {
 	if errValidate := validateModelsCatalog(&parsed); errValidate != nil {
 		return nil, errValidate
 	}
+	// Borrow only the capabilities until the upstream catalog publishes Opus 5.6.
+	fallback := findStaticModel(parsed.Claude, "claude-opus-5-5")
+	if fallback != nil && findStaticModel(parsed.Claude, "claude-opus-5-6") == nil {
+		opus := cloneModelInfo(fallback)
+		opus.ID, opus.DisplayName = "claude-opus-5-6", "Claude Opus 5.6"
+		opus.Created = time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC).Unix()
+		parsed.Claude = append(parsed.Claude, opus)
+	}
 	modelsCatalogStore.mu.Lock()
 	old := modelsCatalogStore.data
 	if len(parsed.Meta) == 0 && old != nil {

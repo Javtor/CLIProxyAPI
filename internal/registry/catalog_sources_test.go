@@ -1020,3 +1020,32 @@ func TestCopilotCatalogOmissionAndEmptySection(t *testing.T) {
 		})
 	}
 }
+
+func TestOpus56CatalogTransition(t *testing.T) {
+	original := getModels()
+	t.Cleanup(func() {
+		modelsCatalogStore.mu.Lock()
+		modelsCatalogStore.data = original
+		modelsCatalogStore.mu.Unlock()
+	})
+	for _, tc := range []struct {
+		raw  string
+		want int
+	}{
+		{`{"claude":[{"id":"claude-opus-5-5","context_length":1000000}]}`, 1000000},
+		{`{"claude":[{"id":"claude-opus-5-5"},{"id":"claude-opus-5-6","context_length":123456}]}`, 123456},
+	} {
+		if _, err := publishCatalogBytes([]byte(tc.raw)); err != nil {
+			t.Fatal(err)
+		}
+		var windows []int
+		for _, m := range GetClaudeModels() {
+			if m.ID == "claude-opus-5-6" {
+				windows = append(windows, m.ContextLength)
+			}
+		}
+		if !slices.Equal(windows, []int{tc.want}) {
+			t.Fatalf("Opus 5.6 context windows: got %v, want [%d]", windows, tc.want)
+		}
+	}
+}
